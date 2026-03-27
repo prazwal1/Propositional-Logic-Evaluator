@@ -1,0 +1,643 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{trees, positioning}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{parskip}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{needspace}
+% ── Colour palette ───────────────────────────────────────────────────────────
+\definecolor{codebg}{RGB}{245,247,250}
+\definecolor{codeframe}{RGB}{200,210,225}
+\definecolor{kwcolor}{RGB}{0,100,180}
+\definecolor{strcolor}{RGB}{163,21,21}
+\definecolor{commentcolor}{RGB}{90,130,90}
+\definecolor{numcolor}{RGB}{150,90,20}
+
+% ── Listings style ───────────────────────────────────────────────────────────
+\lstdefinestyle{python}{
+  language=Python,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{kwcolor}\bfseries,
+  stringstyle=\color{strcolor},
+  commentstyle=\color{commentcolor}\itshape,
+  numberstyle=\tiny\color{numcolor},
+  numbers=left,
+  numbersep=8pt,
+  tabsize=4,
+  showstringspaces=false,
+  breaklines=true,
+  captionpos=b,
+  morekeywords={self, True, False},
+  literate={^}{{\ensuremath{\wedge}}}1,
+}
+\lstset{style=python}
+
+% ── No headers; only centred page number at footer ───────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\cfoot{\thepage}
+
+\fancypagestyle{plain}{%
+  \fancyhf{}
+  \renewcommand{\headrulewidth}{0pt}
+  \cfoot{\thepage}
+}
+
+% ── Hyperref: all links black ─────────────────────────────────────────────────
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=black,
+  citecolor=black,
+}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\begin{document}
+
+% ── Title page ───────────────────────────────────────────────────────────────
+\begin{titlepage}
+  \thispagestyle{empty}
+  \centering
+  \vspace*{2cm}
+
+  {\LARGE\bfseries Propositional Logic Evaluator\par}
+  \vspace{0.4cm}
+  {\large Programming Languages: Assignment Report\par}
+
+  \vspace{2.5cm}
+
+  {\normalsize\bfseries Submitted by\par}
+  \vspace{0.3cm}
+  {\large Prajwal Bhandary\par}
+  \vspace{0.1cm}
+  {\normalsize Master of Science in Computer Science\par}
+  {\normalsize School of Engineering and Technology\par}
+  {\normalsize Asian Institute of Technology, Thailand\par}
+
+  \vspace{2cm}
+
+  {\normalsize\bfseries Submitted to\par}
+  \vspace{0.3cm}
+  {\large Professor Phan Minh Dung\par}
+  \vspace{0.1cm}
+  {\normalsize Professor of Computer Science and Information Management\par}
+  {\normalsize School of Engineering and Technology\par}
+  {\normalsize Asian Institute of Technology, Thailand\par}
+  \vspace{0.2cm}
+  \vspace{2cm}
+
+  \vfill
+\end{titlepage}
+
+% ── Table of contents ────────────────────────────────────────────────────────
+\pagenumbering{gobble}    % suppress page number on TOC page
+\tableofcontents
+\newpage
+\pagenumbering{arabic}  
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Introduction}
+
+This report describes the design and implementation of a propositional logic
+evaluator that supports two binary operators: conjunction ($\wedge$) and
+disjunction ($\vee$).  Given a well-formed propositional logic expression the
+system produces two outputs:
+
+\begin{itemize}
+  \item the \textbf{evaluated truth value} (\texttt{t} or \texttt{f}), and
+  \item an \textbf{equivalent expression in prefix notation}.
+\end{itemize}
+
+The implementation is written in Python and uses the \texttt{SLY} library for
+lexical analysis and parsing.  A graphical user interface built with
+\texttt{PySide6} allows interactive use.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Grammar}
+
+\subsection{Informal Description}
+
+A propositional logic expression is defined inductively:
+\begin{enumerate}
+  \item The truth values \texttt{t} (true) and \texttt{f} (false) are
+        atomic expressions.
+  \item If $B$ and $B'$ are expressions, then $B \wedge B'$ and $B \vee B'$
+        are expressions.
+\end{enumerate}
+
+The operator $\wedge$ has \emph{higher} precedence than $\vee$, so
+$\texttt{t} \vee \texttt{f} \wedge \texttt{f}$ is parsed as
+$\texttt{t} \vee (\texttt{f} \wedge \texttt{f})$, which evaluates to
+\texttt{t}.
+
+\subsection{Ambiguous Base Grammar}
+
+The natural, ambiguous grammar is:
+
+\begin{align*}
+  E &\;\to\; E \;\wedge\; E \\
+  E &\;\to\; E \;\vee\; E \\
+  E &\;\to\; \texttt{t} \\
+  E &\;\to\; \texttt{f}
+\end{align*}
+
+This grammar is ambiguous because it does not encode operator precedence or
+associativity.
+
+\subsection{Unambiguous Stratified Grammar}
+
+Introducing separate non-terminals for each precedence level yields an
+equivalent unambiguous grammar:
+
+\begin{align*}
+  E &\;\to\; E \;\vee\; T \;\mid\; T \\
+  T &\;\to\; T \;\wedge\; F \;\mid\; F \\
+  F &\;\to\; \texttt{t} \;\mid\; \texttt{f}
+\end{align*}
+
+Here $E$ handles (low-precedence) disjunction, $T$ handles
+(high-precedence) conjunction, and $F$ represents atomic values.  Both
+operators are \emph{left-associative}.  Rather than encoding this grammar
+explicitly in the production rules, the SLY parser uses a
+\texttt{precedence} table (see Section~\ref{sec:parser}) that achieves the
+same effect automatically.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{System Architecture}
+
+The implementation is divided into five modules as shown in
+Figure~\ref{fig:arch}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, minimum width=2.8cm,
+              minimum height=0.9cm, align=center, fill=codebg},
+  arr/.style={->, >=latex, thick},
+  node distance=1.3cm and 1.5cm
+]
+  \node[box] (lexer)   {\texttt{lexer.py}\\Lexer};
+  \node[box, right=of lexer] (parser)  {\texttt{parser.py}\\Parser};
+  \node[box, right=of parser] (ast)    {\texttt{ast\_structs.py}\\AST Nodes};
+  \node[box, below=of parser] (eval)   {\texttt{evaluator.py}\\Evaluator};
+  \node[box, right=of eval]  (prefix)  {\texttt{prefix.py}\\Prefix Printer};
+  \node[box, above=of lexer, xshift=1.4cm] (main) {\texttt{main.py}\\GUI Controller};
+
+  \draw[arr] (main) -- (lexer);
+  \draw[arr] (main) -- (parser);
+  \draw[arr] (lexer) -- (parser) node[midway,above]{\tiny tokens};
+  \draw[arr] (parser) -- (ast)   node[midway,above]{\tiny builds};
+  \draw[arr] (parser) -- (eval)  node[midway,right]{\tiny AST};
+  \draw[arr] (ast)    -- (eval);
+  \draw[arr] (ast)    -- (prefix);
+\end{tikzpicture}
+\caption{High-level module dependency diagram.}
+\label{fig:arch}
+\end{figure}
+
+\begin{center}
+\begin{tabular}{lp{9cm}}
+\toprule
+\textbf{Module} & \textbf{Responsibility} \\
+\midrule
+\texttt{lexer.py}        & Tokenises the input string into \texttt{TRUE}, \texttt{FALSE}, \texttt{AND}, \texttt{OR} tokens. \\
+\texttt{ast\_structs.py} & Defines the AST node classes \texttt{Bool} and \texttt{BinOp}. \\
+\texttt{parser.py}       & LALR(1) parser; builds an AST from the token stream. \\
+\texttt{evaluator.py}    & Recursively traverses the AST and returns the truth value. \\
+\texttt{prefix.py}       & Recursively traverses the AST and returns the prefix string. \\
+\texttt{main.py}         & PySide6 GUI controller; wires widgets to the pipeline. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Lexer}
+\label{sec:lexer}
+
+\subsection{Description}
+
+The lexer converts raw text into a flat sequence of typed tokens.  It is
+implemented using the \texttt{SLY} \texttt{Lexer} base class, which translates
+class-level attributes into a compiled regular-expression scanner.
+
+\subsection{Token Definitions}
+
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+\textbf{Token} & \textbf{Pattern} & \textbf{Meaning} & \textbf{Example} \\
+\midrule
+\texttt{TRUE}  & \texttt{t}                & Boolean true           & \texttt{t} \\
+\texttt{FALSE} & \texttt{f}                & Boolean false          & \texttt{f} \\
+\texttt{AND}   & \texttt{\textasciicircum} & Conjunction ($\wedge$) & $\wedge$ \\
+\texttt{OR}    & \texttt{v}                & Disjunction ($\vee$)   & $\vee$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Whitespace (\texttt{' '} and \texttt{'\textbackslash t'}) is silently
+ignored via the \texttt{ignore} attribute.
+
+\subsection{Source Code}
+
+\begin{lstlisting}[caption={\texttt{lexer.py}: Lexical analyser}]
+from sly import Lexer
+
+class LogicLexer(Lexer):
+    tokens = { TRUE, FALSE, AND, OR }
+    ignore = ' \t'
+
+    TRUE  = r't'
+    FALSE = r'f'
+    AND   = r'\^'      # caret: represents conjunction (^)
+    OR    = r'v'       # letter v: represents disjunction
+\end{lstlisting}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{AST Node Classes}
+
+\subsection{Description}
+
+Two lightweight data classes represent the abstract syntax tree (AST):
+
+\begin{itemize}
+  \item \textbf{\texttt{Bool}} is a leaf node holding a Python \texttt{bool}
+        value.
+  \item \textbf{\texttt{BinOp}} is an internal node holding the operator
+        character (\texttt{'\textasciicircum'} for $\wedge$, or \texttt{'v'}
+        for $\vee$) together with its left and right child nodes.
+\end{itemize}
+
+\subsection{Source Code}
+
+\begin{lstlisting}[caption={\texttt{ast\_structs.py}: AST node definitions}]
+class BinOp:
+    def __init__(self, op, left, right):
+        self.op    = op     # '^' (AND) or 'v' (OR)
+        self.left  = left   # left child (Bool or BinOp)
+        self.right = right  # right child (Bool or BinOp)
+
+class Bool:
+    def __init__(self, value):
+        self.value = value  # Python bool: True or False
+\end{lstlisting}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Parser}
+\label{sec:parser}
+
+\subsection{Parser Type}
+
+The parser is a \textbf{bottom-up LALR(1)} parser generated by the SLY
+library.  LALR(1) parsers are well-suited to expression languages: they handle
+operator precedence and associativity declarations directly, are efficient
+($O(n)$ in the length of the input), and produce informative shift/reduce
+conflict reports.
+
+\subsection{Precedence and Associativity}
+
+SLY resolves ambiguity through an explicit \texttt{precedence} tuple.
+Operators listed \emph{later} bind \emph{more tightly}.  Both operators are
+declared \texttt{left}-associative:
+
+\begin{lstlisting}[numbers=none]
+precedence = (
+    ('left', OR),    # lower precedence  -- disjunction (v)
+    ('left', AND),   # higher precedence -- conjunction (^)
+)
+\end{lstlisting}
+
+This mirrors the unambiguous stratified grammar from Section~2 without
+requiring extra non-terminals.
+
+\subsection{Production Rules and AST Construction}
+
+Each production rule creates the appropriate AST node:
+
+\begin{lstlisting}[caption={\texttt{parser.py}: LALR(1) parser}]
+from sly import Parser
+from .lexer import LogicLexer
+from .ast_structs import BinOp, Bool
+
+class LogicParser(Parser):
+    tokens = LogicLexer.tokens
+
+    precedence = (
+        ('left', OR),   # v  -- lower precedence
+        ('left', AND),  # ^  -- higher precedence
+    )
+
+    # E -> E ^ E   (conjunction)
+    @_('E AND E')
+    def E(self, p):
+        return BinOp('^', p.E0, p.E1)
+
+    # E -> E v E   (disjunction)
+    @_('E OR E')
+    def E(self, p):
+        return BinOp('v', p.E0, p.E1)
+
+    # E -> t
+    @_('TRUE')
+    def E(self, p):
+        return Bool(True)
+
+    # E -> f
+    @_('FALSE')
+    def E(self, p):
+        return Bool(False)
+
+    def error(self, p):
+        if p:
+            raise SyntaxError(
+                f"Syntax error at line {p.lineno}, token={p.type}")
+        else:
+            raise SyntaxError("Syntax error at EOF")
+\end{lstlisting}
+
+\subsection{Example Parse Tree}
+
+The expression \texttt{t} $\vee$ \texttt{f} $\wedge$ \texttt{f} is parsed as
+follows.  Because $\wedge$ has higher precedence, the sub-expression
+\texttt{f} $\wedge$ \texttt{f} is reduced first, then disjunction is applied
+at the root:
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  level distance=1.4cm,
+  sibling distance=3.5cm,
+  every node/.style={draw, rounded corners, fill=codebg, minimum width=1.4cm,
+                     align=center, font=\ttfamily\small}
+]
+\node {BinOp($\vee$)}
+  child { node {Bool(True)} }
+  child { node {BinOp($\wedge$)}
+    child { node {Bool(False)} }
+    child { node {Bool(False)} }
+  };
+\end{tikzpicture}
+\caption{AST for \texttt{t} $\vee$ \texttt{f} $\wedge$ \texttt{f}.
+         Conjunction binds tighter, so the right subtree is
+         \texttt{f} $\wedge$ \texttt{f}.}
+\label{fig:ast}
+\end{figure}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Translation: Evaluator and Prefix Printer}
+
+\subsection{Method of Translation}
+
+Both output modes are implemented as \textbf{recursive AST walks} (also called
+\emph{tree-directed translation}).  The parser builds the AST, and the
+translation functions are called on the root to produce their respective
+outputs.  Because the AST already encodes the correct precedence structure,
+neither translation function needs to reason about precedence again.
+
+This separation of concerns, whereby the input is first parsed into an AST
+before any translation takes place, keeps each component small and
+independently testable.
+
+\needspace{6\baselineskip}   % before a \section
+\subsection{Evaluator}
+
+\begin{lstlisting}[caption={\texttt{evaluator.py}: Recursive truth-value evaluator}]
+from .ast_structs import BinOp, Bool
+
+def eval_ast(node):
+    if isinstance(node, Bool):
+        return node.value           # base case: return Python bool
+
+    if isinstance(node, BinOp):
+        if node.op == '^':          # AND: both children must be true
+            return 't' if eval_ast(node.left) and eval_ast(node.right) else 'f'
+        elif node.op == 'v':        # OR: at least one child must be true
+            return 't' if eval_ast(node.left) or eval_ast(node.right) else 'f'
+\end{lstlisting}
+
+\textbf{Note on return types.}  The \texttt{Bool} base case returns a Python
+\texttt{bool} (\texttt{True}/\texttt{False}), while the \texttt{BinOp} cases
+return the string \texttt{'t'} or \texttt{'f'}.  This is internally consistent:
+the recursive calls supply Python booleans to the \texttt{and}/\texttt{or}
+operators, while the final value at the root is the required single-character
+output.
+
+\subsection{Prefix Printer}
+
+Prefix notation places the operator \emph{before} its operands,
+eliminating any need for parentheses.
+
+\begin{lstlisting}[caption={\texttt{prefix.py}: Recursive prefix-notation generator}]
+from .ast_structs import BinOp, Bool
+
+def to_prefix(node):
+    if isinstance(node, Bool):
+        return 't' if node.value else 'f'     # base case
+
+    if isinstance(node, BinOp):
+        left  = to_prefix(node.left)
+        right = to_prefix(node.right)
+        return f"{node.op} {left} {right}"    # operator first, then operands
+\end{lstlisting}
+
+\subsection{Worked Examples}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+\textbf{Input expression} & \textbf{Evaluated result} & \textbf{Prefix notation} \\
+\midrule
+\texttt{t}
+  & \texttt{t}
+  & \texttt{t} \\
+\texttt{f}
+  & \texttt{f}
+  & \texttt{f} \\
+\texttt{t} $\wedge$ \texttt{f}
+  & \texttt{f}
+  & $\wedge$ \texttt{t f} \\
+\texttt{t} $\vee$ \texttt{f}
+  & \texttt{t}
+  & $\vee$ \texttt{t f} \\
+\texttt{t} $\vee$ \texttt{f} $\wedge$ \texttt{f}
+  & \texttt{t}
+  & $\vee$ \texttt{t} $\wedge$ \texttt{f f} \\
+\texttt{t} $\wedge$ \texttt{f} $\vee$ \texttt{t}
+  & \texttt{t}
+  & $\vee$ $\wedge$ \texttt{t f t} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Integration: Full Pipeline}
+
+The complete processing pipeline is:
+
+\[
+\text{Input string}
+\xrightarrow{\texttt{lexer.tokenize()}}
+\text{Token stream}
+\xrightarrow{\texttt{parser.parse()}}
+\text{AST}
+\xrightarrow{\texttt{eval\_ast()} \;/\; \texttt{to\_prefix()}}
+\text{Output}
+\]
+
+The GUI controller in \texttt{main.py} ties these steps together.  When the
+user clicks \textbf{Evaluate} or \textbf{Prefix}, the corresponding handler:
+
+\begin{enumerate}
+  \item Reads the expression from the \texttt{INPUT} widget.
+  \item Instantiates \texttt{LogicLexer} and \texttt{LogicParser}.
+  \item Calls \texttt{parser.parse(lexer.tokenize(expr))} to obtain the AST.
+  \item Calls either \texttt{eval\_ast(ast)} or \texttt{to\_prefix(ast)}.
+  \item Writes the result to the \texttt{OUTPUT} widget, or displays an error
+        in the \texttt{ERROR} label if a \texttt{SyntaxError} is raised.
+\end{enumerate}
+
+\begin{lstlisting}[caption={\texttt{main.py}: Evaluate button handler}]
+def handle_eval_click(self):
+    self.ERROR.setText("")          # clear any previous error
+    lexer  = LogicLexer()
+    parser = LogicParser()
+    expr   = self.INPUT.toPlainText()
+
+    if not expr.strip():
+        self.ERROR.setText("Error: Empty Expression")
+        return
+
+    try:
+        ast    = parser.parse(lexer.tokenize(expr))
+        result = eval_ast(ast)
+        self.RESULT.setText("Evaluation")
+        self.OUTPUT.setText(result)
+    except Exception:
+        self.ERROR.setText("Error: Invalid Expression")
+\end{lstlisting}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Graphical User Interface}
+
+The GUI is built with \textbf{PySide6} and consists of a single
+\texttt{QMainWindow}.  The layout was designed in Qt Designer and compiled to
+Python with \texttt{pyside6-uic}.
+
+\subsection{Widget Layout}
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{Widget} & \textbf{Purpose} \\
+\midrule
+\texttt{INPUT}  & \texttt{QTextEdit} for typing or building the expression \\
+\texttt{TRUE}   & Button that inserts \texttt{t} into \texttt{INPUT} \\
+\texttt{FALSE}  & Button that inserts \texttt{f} into \texttt{INPUT} \\
+\texttt{AND}    & Button that inserts $\wedge$ into \texttt{INPUT} \\
+\texttt{OR}     & Button that inserts $\vee$ into \texttt{INPUT} \\
+\texttt{EVAL}   & Button that evaluates the expression \\
+\texttt{PREF}   & Button that generates the prefix form \\
+\texttt{CLS}    & Button that clears all fields \\
+\texttt{OUTPUT} & \texttt{QTextBrowser} for displaying the result \\
+\texttt{RESULT} & \texttt{QLabel} showing the output mode (\textit{Evaluation} or \textit{Prefix Notation}) \\
+\texttt{ERROR}  & \texttt{QLabel} (red) for displaying error messages \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Screenshots}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\linewidth]{gui_idle.png}
+\caption{Main window on launch.}
+\label{fig:gui_idle}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\linewidth]{gui_eval.png}
+\caption{Evaluation result for \texttt{t} $\vee$ \texttt{f} $\wedge$ \texttt{f}.}
+\label{fig:gui_eval}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\linewidth]{gui_prefix.png}
+\caption{Prefix notation output for \texttt{t} $\vee$ \texttt{f} $\wedge$ \texttt{f}.}
+\label{fig:gui_prefix}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\linewidth]{gui_error.png}
+\caption{Error handling for invalid input.}
+\label{fig:gui_error}
+\end{figure}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Conclusion}
+
+This project presents the design and implementation of a propositional logic
+evaluator for a small formal language consisting of the Boolean constants
+\texttt{t} and \texttt{f} together with the binary operators conjunction
+($\wedge$) and disjunction ($\vee$).
+
+The system was structured as a classical compiler front-end pipeline.  A
+\texttt{SLY}-based lexer tokenises the raw input string, and an LALR(1) parser
+constructs an abstract syntax tree while enforcing correct operator precedence
+and left-associativity through a declarative precedence table.  Two
+independent tree-walking passes then operate on the resulting AST: one
+evaluates the expression to a truth value, and the other produces an
+equivalent representation in prefix notation.  This separation of
+concerns between parsing and translation results in a modular codebase in
+which each component can be understood, tested, and extended in isolation.
+
+The graphical user interface, developed with \texttt{PySide6} and Qt Designer,
+provides an accessible front-end that allows expressions to be constructed
+either by keyboard input or via dedicated operator buttons, with evaluation and
+prefix conversion available at the click of a button and clear error feedback
+for malformed input.
+
+The implementation demonstrates the practical application of formal language
+theory concepts, including context-free grammars, ambiguity resolution, and
+syntax-directed translation, within a working software system.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\needspace{6\baselineskip}   % before a \section
+
+\appendix
+\section{File Structure}
+
+\begin{lstlisting}[language=bash, style=python, caption={Project file layout}]
+project/
+|-- main.py               # GUI application entry point
+|-- src/
+|   |-- lexer.py          # SLY lexer (tokeniser)
+|   |-- parser.py         # SLY LALR(1) parser
+|   |-- ast_structs.py    # AST node classes
+|   |-- evaluator.py      # Truth-value evaluator
+|   `-- prefix.py         # Prefix-notation generator
+`-- gui/
+    |-- gui.py            # (older entry point, superseded by main.py)
+    |-- project_ui.py     # PySide6 UI class (auto-generated by pyside6-uic)
+    `-- Project UI.ui     # Qt Designer source file
+\end{lstlisting}
+
+\end{document}
