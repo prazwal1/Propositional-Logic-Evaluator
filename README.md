@@ -12,8 +12,8 @@ A propositional logic evaluator for a small formal language consisting of the Bo
 
 Given a well-formed expression, the system produces two outputs:
 
-- **Evaluated truth value** — `t` or `f`
-- **Prefix (Polish) notation** — an equivalent parenthesis-free representation
+- **Evaluated truth value**: `t` or `f`
+- **Prefix notation**: An equivalent parenthesis-free representation
 
 The project is implemented in Python using the [SLY](https://github.com/dabeaz/sly) library for lexing and LALR(1) parsing, with a [PySide6](https://doc.qt.io/qtforpython/) graphical user interface.
 
