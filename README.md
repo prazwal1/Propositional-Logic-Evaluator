@@ -93,18 +93,16 @@ python main.py
 
 ---
 
-## Pre-built Release (Linux)
+## Pre-built Release (Windows)
 
-A standalone Linux executable is provided under [Releases](../../releases).  
+A standalone Windows executable is provided under [Releases](../../releases).  
 No Python installation required.
 
 ```bash
-# Download LogicEvaluator from the latest release, then:
-chmod +x LogicEvaluator
-./LogicEvaluator
+LogicEvaluator.exe
 ```
 
-> **Note:** Built on Ubuntu 24 (x86-64). The binary includes the Python runtime and all dependencies.
+> **Note:** Built for Windows (x86-64). The binary includes the Python runtime and all dependencies.
 
 ---
 
@@ -120,11 +118,11 @@ Input string
   → Output
 ```
 
-1. **Lexer** (`lexer.py`) — scans the input string and emits a token stream of `TRUE`, `FALSE`, `AND`, and `OR` tokens.
-2. **Parser** (`parser.py`) — an LALR(1) parser constructs an abstract syntax tree. Operator precedence and left-associativity are enforced via a SLY `precedence` declaration.
-3. **AST nodes** (`ast_structs.py`) — two node types: `Bool` (leaf) and `BinOp` (internal node with operator and two children).
-4. **Evaluator** (`evaluator.py`) — recursively traverses the AST and returns `t` or `f`.
-5. **Prefix printer** (`prefix.py`) — recursively traverses the AST and returns the prefix-notation string.
+1. **Lexer** (`lexer.py`): Scans the input string and emits a token stream of `TRUE`, `FALSE`, `AND`, and `OR` tokens.
+2. **Parser** (`parser.py`): A LALR(1) parser constructs an abstract syntax tree. Operator precedence and left-associativity are enforced via a SLY `precedence` declaration.
+3. **AST nodes** (`ast_structs.py`): Two node types: `Bool` (leaf) and `BinOp` (internal node with operator and two children).
+4. **Evaluator** (`evaluator.py`): Recursively traverses the AST and returns `t` or `f`.
+5. **Prefix printer** (`prefix.py`): Recursively traverses the AST and returns the prefix-notation string.
 
 ---
 
